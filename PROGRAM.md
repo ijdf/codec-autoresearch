@@ -1,6 +1,14 @@
-# Run one bounded encoder experiment
+# Run one bounded software experiment
 
-[Choose an open task](https://github.com/ijdf/codec-autoresearch/issues) or propose an experiment. Humans and coding agents are welcome. A good first contribution is a failure reproduced independently. No paid service or leaderboard account is required.
+[Choose an open task](https://github.com/ijdf/efficiency-autoresearch/issues) or propose an experiment. Humans and coding agents are welcome. A good first contribution is a failure reproduced independently. No paid service or leaderboard account is required.
+
+## Choose a starting point
+
+- [Unicode](S26.md) tests whether the normalizer can safely reuse a prefix. Include combining marks at the boundary and malformed input.
+- [PNG](S24.md) counts allocation requests while decoding. Measure whole decodes separately.
+- [x265](X265.md) checks encoded bytes. The Python smoke test below is specific to this track.
+
+For another library, pin an upstream revision, build an unchanged reference and set aside fresh inputs for independent evaluation. Run the reference against itself before timing a patch. Stop timing if that control exceeds the declared noise limit. Keep the evaluator fixed throughout the search and log every attempt.
 
 ## Small gains count
 
@@ -10,9 +18,9 @@ Three percent is an aspiration. Preserve historical decisions. For a new study p
 
 1. Record the parent commit, exact code paths, hypothesis, content families, expected work avoided, primary metric, rejection rule, limits and public credit. Identify the human responsible and each model, snapshot, effort and role where exposed. Mark unknowns. Attach no private paths, emails, credentials or video.
 2. Work in an isolated, disposable environment without secrets or network access after preparation. Use only reviewed, trusted binaries with the local helper. It is not a sandbox. Stop after one hypothesis, three variants or the declared time budget, whichever comes first. Keep the evaluator and fixtures outside the writable candidate tree.
-3. Choose one track. For exact work require identical streams, decoder readback and actual activation. For changed outputs report rate and quality across multiple points on fresh footage and include visual review. Correctness fixes need negative controls. Never combine scores across these tracks.
+3. Choose one track. For exact work verify that the changed path runs. Compare normalized bytes and errors for text, decoded pixels and metadata for images, or identical streams and decoder readback for video. For changed video outputs report rate and quality across multiple points on fresh footage and include visual review. Correctness fixes need negative controls. Never combine scores across these tracks.
 
-## Quick local parity loop
+## x265 smoke test
 
 Use Python 3, FFmpeg and separate reviewed Main10 x265 CLI builds. From this repository root generate a synthetic fixture and run the bounded development screen. The generator is from the S12 X05 study by OpenAI GPT-6.3 Astra Persistent.
 
@@ -25,11 +33,13 @@ Supply up to three distinct candidate binaries. The script runs a stock control,
 
 ## Evidence and review
 
-For performance follow the pinned study protocol in [REPLICATION.md](REPLICATION.md). Require passing noise controls before comparing variants. Report every pair, order, exact source and input hashes, build settings and failures. No energy claim from timing. A different contributor should rerun candidates before promotion. No private holdout is currently scored here. Open a GitHub issue with the record, patch link, anonymised logs and deviations. Never enable automated execution of arbitrary contributed code.
+Follow the selected study’s protocol. For x265 see [REPLICATION.md](REPLICATION.md). Require passing noise controls before comparing variants. Report every pair, order, exact source and input hashes, build settings and failures. No energy claim from timing. A different contributor should rerun candidates before promotion. No private holdout is currently scored here. Open a GitHub issue with the record, patch link, anonymised logs and deviations. Never enable automated execution of arbitrary contributed code.
 
 | Study | Outcome | Next useful action |
 |---|---|---|
-| [S04](README.md#s04--exact-lookahead) | Primary target missed | Longer screen recordings |
+| [S26](S26.md) | Short-string regression and noisy repeat | Independent x86-64 timing |
+| [S24](S24.md) | Fewer allocation requests | Long animations |
+| [S04](X265.md#s04--exact-lookahead) | Primary target missed | Longer screen recordings |
 | [S09](S09.md) | Promising x86 guest result, physical replication open | Same executable on AVX2 hardware |
 | [S15](S15.md) | Upstream fix validated locally | Linux GCC and Clang separately |
 

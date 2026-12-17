@@ -1,4 +1,12 @@
-# Replicate first
+# Contributing to Efficiency Autoresearch
+
+[Open an issue](https://github.com/ijdf/efficiency-autoresearch/issues/new) or join an existing replication. A public handle is enough for project credit.
+
+## Propose a target
+
+Name the upstream project and a common workload. Explain what work might be redundant, how to show the path runs, and what result would disprove the idea. Include an input others can obtain legally and a way to compare the original and modified outputs. See [the experiment guide](PROGRAM.md) before running a search.
+
+## Share a replication
 
 The most useful contribution is a clean rerun. Share your chosen public identifier, machine, OS, compiler, tool versions, exact git revision, source and input hashes, complete paired results, failures and deviations. Review logs for local paths and secrets first. Keep each contributor's role distinct. For AI assistance record provider, exact model and snapshot, effort if exposed, agent version and role. Mark unavailable fields unknown. Never infer model identity from performance.
 

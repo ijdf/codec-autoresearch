@@ -1,6 +1,6 @@
 # Licensing and credit
 
-Codec Autoresearch distributes the original harness, documentation and changes under GPL-2.0-or-later. See [LICENSE](LICENSE). No warranty.
+Efficiency Autoresearch (formerly Codec Autoresearch) distributes the original harness, documentation and changes under GPL-2.0-or-later. See [LICENSE](LICENSE). No warranty.
 
 [intra.patch](intra.patch) modifies source/encoder/slicetype.cpp in [x265](https://github.com/Multicorewareinc/x265/tree/8a37c0476b0399002f45c371bfafaea1c3176838), 14 December 2026. The patch includes upstream context. Preserve the original header and licence when applying it. Upstream copyright (C) 2013–2020 MulticoreWare, Inc. The file credits Gopu Govindaswamy, Steve Borho and Ashok Kumar Mishra. The patch changes lowresIntraEstimate to stop testing modes at zero and defer filtering. No endorsement or upstream acceptance is implied.
 
