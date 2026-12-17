@@ -1,6 +1,8 @@
-# Codec Autoresearch
+# Efficiency Autoresearch
 
-We test small changes to open-source encoders, decoders and compression libraries. The goal is to make everyday software do less work on hardware people already own. Coding agents propose changes. Reproducible tests decide what holds up. We publish failed controls and regressions alongside promising results.
+We look for work that widely used software can skip while preserving its output. Coding agents propose changes to codecs, compression libraries and text processing. We check those proposals against stock implementations and publish the evidence, including regressions and failed controls.
+
+**[Unicode normalization study](S26.md)** · Reusing an already-normalized prefix cut elapsed time by 88.5% on one Japanese Markdown input. A short combining-mark case got slower. Includes the utf8proc patch, tests and a replication kit.
 
 **[Rust PNG decoder study](S24.md)** · 100 fewer reallocation requests across 140 decodes of public images. Includes a regression test, the patch and a runnable replication kit. Timing remains unresolved.
 

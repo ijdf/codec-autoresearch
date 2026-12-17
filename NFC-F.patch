@@ -1,0 +1,150 @@
+diff --git a/test/misc.c b/test/misc.c
+index 03834cc..b0c84b2 100644
+--- a/test/misc.c
++++ b/test/misc.c
+@@ -87,8 +87,39 @@ static void issue288(void) /* #288 */
+     printf("PASSED: utf8proc_normalize_utf32 preserves uninterpretable codepoints\n");
+ }
+ 
++static void nfc_prefix(void)
++{
++    /* All four prefix alignments and independent ownership. */
++    utf8proc_uint8_t padded[] = "xxxpe\xcc\x81";
++    utf8proc_uint8_t expected[] = "xxxp\xc3\xa9";
++    utf8proc_uint8_t unchanged[] = "X\xc3\xa9\0\xff";
++    utf8proc_uint8_t *copy;
++    utf8proc_uint8_t hangul[] = "x\xe1\x84\x80\xe1\x85\xa1\xe1\x86\xa8"; /* L V T */
++    utf8proc_uint8_t syllable[] = "x\xea\xb0\x81"; /* U+AC01 */
++    utf8proc_uint8_t kirat[] = "x\xf0\x96\xb5\xa3\xf0\x96\xb5\xa8"; /* U+16D63 U+16D68 */
++    utf8proc_uint8_t au[] = "x\xf0\x96\xb5\xaa"; /* U+16D6A */
++    utf8proc_uint8_t invalid[] = "prefix\xe2\x82";
++    /* U+0334 need not block A + acute. U+0315 must reorder before exit. */
++    utf8proc_uint8_t across[] = "xA\xcc\xb4\xcc\x81";
++    utf8proc_uint8_t joined[] = "x\xc3\x81\xcc\xb4";
++    utf8proc_uint8_t marks[] = "xA\xcc\x95\xcc\xb4";
++    utf8proc_uint8_t ordered[] = "xA\xcc\xb4\xcc\x95";
++    int i;
++    check_compare("NFC", across, joined, utf8proc_NFC(across), 1);
++    check_compare("NFC", marks, ordered, utf8proc_NFC(marks), 1);
++    for (i = 0; i < 4; i++)
++        check_compare("NFC", padded+i, expected+i, utf8proc_NFC(padded+i), 1);
++    check_compare("NFC", hangul, syllable, utf8proc_NFC(hangul), 1);
++    check_compare("NFC", kirat, au, utf8proc_NFC(kirat), 1);
++    check(!utf8proc_NFC(invalid), "NFC accepted truncated UTF-8");
++    copy = utf8proc_NFC(unchanged);
++    check(copy && copy != unchanged, "NFC must return an owned copy");
++    check_compare("NFC", unchanged, unchanged, copy, 1);
++}
++
+ int main(void)
+ {
++    nfc_prefix();
+     issue128();
+     issue102();
+     issue317();
+diff --git a/utf8proc.c b/utf8proc.c
+index 87091ba..f0b953d 100644
+--- a/utf8proc.c
++++ b/utf8proc.c
+@@ -42,6 +42,7 @@
+ 
+ 
+ #include "utf8proc.h"
++#include <string.h>
+ 
+ #ifndef SSIZE_MAX
+ #define SSIZE_MAX ((size_t)SIZE_MAX/2)
+@@ -826,10 +827,90 @@ UTF8PROC_DLLEXPORT utf8proc_uint8_t *utf8proc_NFD(const utf8proc_uint8_t *str) {
+   return retval;
+ }
+ 
++/* UAX #15 sections 9, 9.1 and 9.2. Return the canonical combining class
++   for NFC_QC=Yes; otherwise stop. The composition table omits Hangul. */
++static int nfc_quick_cc(utf8proc_int32_t c) {
++  const utf8proc_property_t *p = unsafe_get_property(c);
++  for (;;) {
++    if (p->comb_issecond ||
++        (c >= UTF8PROC_HANGUL_VBASE && c < UTF8PROC_HANGUL_VBASE + UTF8PROC_HANGUL_VCOUNT) ||
++        (c > UTF8PROC_HANGUL_TBASE && c < UTF8PROC_HANGUL_TBASE + UTF8PROC_HANGUL_TCOUNT))
++      return -1;
++    if (p->decomp_type || p->decomp_seqindex == UINT16_MAX) return p->combining_class;
++    /* Only non-excluded canonical pairs headed by a starter can round-trip.
++       Walk the leading chain: e.g. U+16D68 hides a second combiner. */
++    if (p->combining_class || p->comp_exclusion || (p->decomp_seqindex >> 14) != 1)
++      return -1;
++    c = seqindex_decode_index(p->decomp_seqindex & 0x3FFF);
++    p = unsafe_get_property(c);
++    if (p->combining_class) return -1;
++  }
++}
++
+ UTF8PROC_DLLEXPORT utf8proc_uint8_t *utf8proc_NFC(const utf8proc_uint8_t *str) {
+-  utf8proc_uint8_t *retval;
+-  utf8proc_map(str, 0, &retval, UTF8PROC_NULLTERM | UTF8PROC_STABLE | UTF8PROC_COMPOSE);
+-  return retval;
++  const unsigned int opts = UTF8PROC_NULLTERM | UTF8PROC_STABLE | UTF8PROC_COMPOSE;
++  const size_t limit = SSIZE_MAX / sizeof(utf8proc_int32_t) / 2;
++  utf8proc_uint8_t *out;
++  utf8proc_ssize_t count = 0;
++  size_t pos = 0, prefix = 0;
++  int prev_cc = 0;
++
++  while (str[pos]) {
++    utf8proc_ssize_t step = 1;
++    int cc = 0;
++    if (str[pos] >= 128) {
++      utf8proc_int32_t c;
++      step = utf8proc_iterate(str + pos, -1, &c);
++      if (step < 0) return NULL;
++      cc = nfc_quick_cc(c);
++      if (cc < 0 || (cc && prev_cc > cc)) break;
++    }
++    /* Retain the whole last starter segment, including any marks. */
++    if (!cc) prefix = pos;
++    prev_cc = cc;
++    pos += (size_t)step;
++  }
++
++  if (!str[pos]) prefix = pos;
++  else {
++    if (!prefix) goto full;
++    count = utf8proc_decompose(str + prefix, 0, NULL, 0, opts);
++    if (count < 0) return NULL;
++  }
++  /* Preserve the full-input decomposition limit even on 32-bit systems.
++     Each prefix byte accounts for at most four scalars (maxdecomposition). */
++  if (prefix > (limit - (size_t)count) / 4) goto full;
++  if (!count) {
++    out = (utf8proc_uint8_t *)malloc(prefix + 1);
++    if (out) memcpy(out, str, prefix + 1);
++    return out;
++  } else {
++    /* Allocate aligned UTF-32 scratch after the prefix; write UTF-8 directly
++       at the prefix end. Each output uses at most one UTF-32 slot, so writing
++       at or before scratch never overwrites a yet-unread scalar. */
++    utf8proc_int32_t *scratch;
++    utf8proc_uint8_t *smaller;
++    utf8proc_ssize_t n, i;
++    size_t slots = (prefix + sizeof(*scratch) - 1) / sizeof(*scratch);
++    out = (utf8proc_uint8_t *)malloc((slots + (size_t)count) * sizeof(*scratch) + 1);
++    if (!out) return NULL;
++    scratch = (utf8proc_int32_t *)out + slots;
++    n = utf8proc_decompose(str + prefix, 0, scratch, count, opts);
++    if (n >= 0 && n <= count) n = utf8proc_normalize_utf32(scratch, n, opts);
++    if (n < 0 || n > count) {
++      free(out);
++      return NULL;
++    }
++    memcpy(out, str, prefix);
++    for (i = 0; i < n; i++)
++      prefix += (size_t)utf8proc_encode_char(scratch[i], out + prefix);
++    out[prefix] = 0;
++    smaller = (utf8proc_uint8_t *)realloc(out, prefix + 1);
++    return smaller ? smaller : out;
++  }
++full:
++  utf8proc_map(str, 0, &out, opts);
++  return out;
+ }
+ 
+ UTF8PROC_DLLEXPORT utf8proc_uint8_t *utf8proc_NFKD(const utf8proc_uint8_t *str) {
